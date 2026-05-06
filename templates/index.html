@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Network Routing Simulator</title>
+  <meta name="description" content="Visualise and simulate Bellman-Ford and Floyd-Warshall shortest-path algorithms on a custom network graph." />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════════════
+     HEADER
+════════════════════════════════════════════════════════════════ -->
+<header>
+  <div class="header-logo">🌐</div>
+  <h1>Network <span>Routing</span> Simulator</h1>
+  <span class="header-badge">DAA PROJECT</span>
+</header>
+
+<!-- ════════════════════════════════════════════════════════════════
+     APP LAYOUT
+════════════════════════════════════════════════════════════════ -->
+<div class="app-container">
+
+  <!-- ──────────────────────────────────────────────────────────────
+       SIDEBAR — Controls
+  ────────────────────────────────────────────────────────────────── -->
+  <aside class="sidebar" id="sidebar">
+
+    <!-- Quick actions -->
+    <div class="card">
+      <div class="card-header"><span class="icon">⚡</span> Quick Actions</div>
+      <div class="card-body">
+        <div class="btn-group">
+          <button id="btn-sample"  class="btn btn-orange">📋 Load Sample</button>
+          <button id="btn-reset"   class="btn btn-danger">🗑 Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add Node -->
+    <div class="card">
+      <div class="card-header"><span class="icon">🔵</span> Add Router Node</div>
+      <div class="card-body">
+        <label for="input-node-name">Node Name</label>
+        <input type="text"
+               id="input-node-name"
+               placeholder="e.g. A or Router1"
+               maxlength="10" />
+        <button id="btn-add-node" class="btn btn-primary btn-full">+ Add Node</button>
+        <div class="sep"></div>
+        <label>Current Nodes</label>
+        <div class="tag-list" id="node-tag-list">
+          <span class="empty-state">No nodes yet</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add Edge -->
+    <div class="card">
+      <div class="card-header"><span class="icon">↗</span> Add Edge / Link</div>
+      <div class="card-body">
+        <div class="input-row">
+          <div>
+            <label for="input-edge-src">From</label>
+            <input type="text" id="input-edge-src" placeholder="A" maxlength="10" />
+          </div>
+          <div>
+            <label for="input-edge-dst">To</label>
+            <input type="text" id="input-edge-dst" placeholder="B" maxlength="10" />
+          </div>
+        </div>
+        <label for="input-edge-weight">Weight (cost / delay)</label>
+        <input type="number" id="input-edge-weight" placeholder="e.g. 4" step="any" />
+        <button id="btn-add-edge" class="btn btn-primary btn-full">+ Add Edge</button>
+      </div>
+    </div>
+
+    <!-- Algorithm Runner -->
+    <div class="card">
+      <div class="card-header"><span class="icon">🧮</span> Run Algorithm</div>
+      <div class="card-body">
+        <label for="select-algo">Algorithm</label>
+        <select id="select-algo">
+          <option value="bellman_ford">Bellman-Ford  — O(V × E)</option>
+          <option value="floyd_warshall">Floyd-Warshall  — O(V³)</option>
+        </select>
+
+        <div class="input-row">
+          <div>
+            <label for="select-source">Source</label>
+            <select id="select-source"></select>
+          </div>
+          <div>
+            <label for="select-dest">Destination</label>
+            <select id="select-dest"></select>
+          </div>
+        </div>
+
+        <button id="btn-run"     class="btn btn-success btn-full">▶ Run Algorithm</button>
+        <button id="btn-compare" class="btn btn-secondary btn-full">⚖ Compare Both</button>
+      </div>
+    </div>
+
+  </aside><!-- /sidebar -->
+
+  <!-- ──────────────────────────────────────────────────────────────
+       MAIN CONTENT — Canvas + Results
+  ────────────────────────────────────────────────────────────────── -->
+  <main class="main-content">
+
+    <!-- Canvas (graph visualisation) -->
+    <div class="canvas-wrapper">
+      <canvas id="network-canvas"></canvas>
+      <div class="canvas-hint">💡 Drag nodes to rearrange • Load Sample to start</div>
+    </div>
+
+    <!-- Results Panel (tabbed) -->
+    <div class="results-panel">
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab-btn active" id="tab-result-btn"  data-tab="tab-result">
+          📊 Result
+        </button>
+        <button class="tab-btn" id="tab-steps-btn"   data-tab="tab-steps">
+          📜 Steps
+        </button>
+        <button class="tab-btn" id="tab-compare-btn" data-tab="tab-compare">
+          ⚖ Comparison
+        </button>
+      </div>
+
+      <!-- Tab: Result -->
+      <div class="tab-content active" id="tab-result">
+
+        <!-- Path -->
+        <div class="result-section" style="flex:2;">
+          <div class="result-title">
+            <div class="dot"></div>
+            Shortest Path
+            <span style="margin-left:auto; color:var(--accent); font-size:.7rem;"
+                  id="result-algo-label"></span>
+          </div>
+          <div class="result-path" id="result-path-display">
+            <span class="empty-state">Run an algorithm to see results</span>
+          </div>
+          <div style="margin-top:.3rem;" id="result-nc-status"></div>
+        </div>
+
+        <!-- Cost -->
+        <div class="result-section">
+          <div class="result-title"><div class="dot" style="background:var(--accent-green)"></div>Total Cost</div>
+          <div class="cost-badge" id="result-cost">—</div>
+          <div class="cost-label">units (weight sum)</div>
+        </div>
+
+        <!-- Time -->
+        <div class="result-section">
+          <div class="result-title"><div class="dot" style="background:var(--accent-orange)"></div>Time Taken</div>
+          <div class="time-badge" id="result-time">—</div>
+          <div class="cost-label">milliseconds</div>
+          <div style="margin-top:.6rem;">
+            <div class="cost-label">Bellman-Ford:  O(V·E)</div>
+            <div class="cost-label">Floyd-Warshall: O(V³)</div>
+          </div>
+        </div>
+
+      </div><!-- /tab-result -->
+
+      <!-- Tab: Steps -->
+      <div class="tab-content" id="tab-steps">
+        <div class="result-title" style="margin-bottom:.4rem;">
+          <div class="dot" style="background:var(--accent-purple)"></div>
+          Algorithm Step-by-Step
+        </div>
+        <div class="steps-log" id="steps-log">
+          <div class="empty-state">Run an algorithm first.</div>
+        </div>
+      </div>
+
+      <!-- Tab: Comparison -->
+      <div class="tab-content" id="tab-compare">
+        <div class="result-title" style="margin-bottom:.2rem;">
+          <div class="dot" style="background:var(--accent-orange)"></div>
+          Side-by-Side Comparison
+        </div>
+
+        <div class="compare-grid">
+          <!-- Bellman-Ford -->
+          <div class="compare-card">
+            <div class="compare-card-title bf">Bellman-Ford</div>
+            <div class="compare-stat">Path <strong id="cmp-bf-path">—</strong></div>
+            <div class="compare-stat">Cost <strong id="cmp-bf-cost">—</strong></div>
+            <div class="compare-stat">Time <strong id="cmp-bf-time">—</strong></div>
+            <div class="compare-stat" style="color:var(--text-muted); margin-top:.3rem; font-size:.68rem;">
+              Complexity: O(V·E)
+            </div>
+          </div>
+
+          <!-- Floyd-Warshall -->
+          <div class="compare-card">
+            <div class="compare-card-title fw">Floyd-Warshall</div>
+            <div class="compare-stat">Path <strong id="cmp-fw-path">—</strong></div>
+            <div class="compare-stat">Cost <strong id="cmp-fw-cost">—</strong></div>
+            <div class="compare-stat">Time <strong id="cmp-fw-time">—</strong></div>
+            <div class="compare-stat" style="color:var(--text-muted); margin-top:.3rem; font-size:.68rem;">
+              Complexity: O(V³)
+            </div>
+          </div>
+        </div>
+
+        <!-- Match status -->
+        <div class="match-row" id="cmp-match">
+          <span class="empty-state">Click "Compare Both" to see results.</span>
+        </div>
+      </div>
+
+    </div><!-- /results-panel -->
+  </main>
+
+</div><!-- /app-container -->
+
+<!-- Toast notification -->
+<div id="toast"></div>
+
+<script src="/static/js/script.js"></script>
+</body>
+</html>
